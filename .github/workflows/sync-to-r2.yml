@@ -7,6 +7,11 @@ on:
         description: Tenant identifier (defaults to repo name)
         required: false
         type: string
+      full_sync:
+        description: Upload every file in modules/, courses/ and widgets/, not just the latest commit's changes
+        required: false
+        type: boolean
+        default: false
     secrets:
       R2_ACCESS_KEY_ID:
         required: true
@@ -44,8 +49,14 @@ jobs:
       - name: Detect changed files
         id: changes
         run: |
-          # Get changed files in modules/, courses/, and widgets/
-          CHANGED=$(git diff --name-only HEAD~1 HEAD -- modules/ courses/ widgets/ 2>/dev/null || echo "")
+          # Full sync: manual run (workflow_dispatch) or full_sync input uploads everything.
+          # Otherwise only files changed in the newest commit.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ inputs.full_sync }}" = "true" ]; then
+            echo "Full sync requested: uploading all content files"
+            CHANGED=$(git ls-files modules/ courses/ widgets/)
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD -- modules/ courses/ widgets/ 2>/dev/null || echo "")
+          fi
           if [ -z "$CHANGED" ]; then
             echo "No content files changed"
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
