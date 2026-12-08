@@ -33,6 +33,9 @@ jobs:
   sync:
     name: Sync changed content to R2
     runs-on: ubuntu-latest
+    concurrency:
+      group: sync-r2-${{ inputs.tenant_id || github.event.repository.name }}
+      cancel-in-progress: false
     outputs:
       offline_enabled: ${{ steps.offline.outputs.enabled }}
 
@@ -52,8 +55,12 @@ jobs:
           # Full sync: manual run (workflow_dispatch) or full_sync input uploads everything.
           # Otherwise only files changed in the newest commit.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ inputs.full_sync }}" = "true" ]; then
+            if [ "${{ github.ref }}" != "refs/heads/${{ github.event.repository.default_branch }}" ]; then
+              echo "::error::Full sync only runs from the default branch (got ${{ github.ref }})"
+              exit 1
+            fi
             echo "Full sync requested: uploading all content files"
-            CHANGED=$(git ls-files modules/ courses/ widgets/)
+            CHANGED=$(git -c core.quotePath=false ls-files modules/ courses/ widgets/)
           else
             CHANGED=$(git diff --name-only HEAD~1 HEAD -- modules/ courses/ widgets/ 2>/dev/null || echo "")
           fi
